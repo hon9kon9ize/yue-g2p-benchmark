@@ -1,10 +1,4 @@
-from models import (
-    PyCantoneseModel,
-    ToJyutpingModel,
-    CantoneseG2PWModel,
-    # GoogleTranslateModel,
-    # FunAudioModel,
-)
+import models
 import time
 from data import prepare_data, calculate_accuracy
 import matplotlib.pyplot as plt
@@ -12,28 +6,29 @@ import argparse
 
 
 if __name__ == "__main__":
-    args = argparse.ArgumentParser()
-    args.add_argument("--max-samples", type=int, default=None)
-    args = args.parse_args()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--max-samples", type=int, default=None, help="Evaluate the first N rows of each split.")
+    parser.add_argument("--model", choices=models.__all__[1:], action="append",
+                      help="Run only the named model (repeatable).")
+    args = parser.parse_args()
+    if args.max_samples is not None and args.max_samples < 1:
+        parser.error("--max-samples must be positive")
 
-    model_classes = [
-        PyCantoneseModel,
-        ToJyutpingModel,
-        CantoneseG2PWModel,
-        # FunAudioModel,
-    ]
+    names = args.model or ["PyCantoneseModel", "ToJyutpingModel", "CantoneseG2PWModel"]
+    model_classes = [getattr(models, name) for name in names]
     model_names = []
 
     wordshk_texts, wordshk_query_ids, wordshk_phonemes, _ = prepare_data(
-        "data/wordshk.sent", "data/wordshk.lb", args.max_samples
+        "data/wordshk.sent", "data/wordshk.lb", max_samples=args.max_samples
     )
     colloquial_texts, colloquial_query_ids, colloquial_phonemes, colloquial_pos = (
         prepare_data(
-            "data/colloquial.sent", "data/colloquial.lb", "data/colloquial.pos"
+            "data/colloquial.sent", "data/colloquial.lb", "data/colloquial.pos",
+            max_samples=args.max_samples,
         )
     )
     classical_texts, classical_query_ids, classical_phonemes, _ = prepare_data(
-        "data/classical.sent", "data/classical.lb"
+        "data/classical.sent", "data/classical.lb", max_samples=args.max_samples
     )
 
     test_texts = wordshk_texts + colloquial_texts + classical_texts
