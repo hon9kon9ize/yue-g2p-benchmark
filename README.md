@@ -62,6 +62,8 @@ pip install -r g2pW-Cantonese/requirements.txt
 python run.py
 ```
 
+Two optional language-model adapters can be selected individually. Their complete predictions, revision pins, dependencies and reproduction commands are available in [the language-model results](results/language-models.md).
+
 ## Leaderboard
 
 ![Leaderboard](result.png)
