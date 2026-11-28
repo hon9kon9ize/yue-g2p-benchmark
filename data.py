@@ -1,6 +1,11 @@
+from __future__ import annotations
+
 import re
 from functools import reduce
-from models import G2PModel
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from models import G2PModel
 
 # The choice of symbols is arbitrary and does not affect the calculation and the final result.
 # As long as each symbol represents a unique phoneme in its position,
@@ -76,34 +81,27 @@ def calculate_accuracy(
     Returns:
       (Accuracy score, PER score)
     """
-    total_predictions = 0
+    total_predictions = len(ground_truths)
+    if not total_predictions:
+        raise ValueError("At least one reference reading is required")
+    if len(test_texts) != total_predictions or len(test_query_ids) != total_predictions:
+        raise ValueError("Texts, query positions and references must have the same length")
     correct_predictions = 0
     total_errors = 0
-
-    for text, query_id, true_phonemes, pred_jyutpings in zip(
-        test_texts, test_query_ids, ground_truths, predictions
-    ):
-        if len(pred_jyutpings) > query_id:
-            total_predictions += 1
-            predicted_jyutping = pred_jyutpings[query_id]
-            if predicted_jyutping is None:
-                total_errors += PHONEMES_PER_SYLLABLE
-            else:
-                predicted_phonemes = jyutping_to_phonemes(predicted_jyutping)
-                if predicted_phonemes in true_phonemes:
-                    correct_predictions += 1
-                min_distance = PHONEMES_PER_SYLLABLE
-                for alternative in true_phonemes:
-                    distance = 0
-                    for i in range(PHONEMES_PER_SYLLABLE):
-                        if predicted_phonemes[i] != alternative[i]:
-                            distance += 1
-                    if distance < min_distance:
-                        min_distance = distance
-                total_errors += min_distance
-
+    rows = iter(predictions)
+    for query_id, true_phonemes in zip(test_query_ids, ground_truths):
+        row = next(rows, ())
+        if query_id >= len(row) or row[query_id] is None:
+            total_errors += PHONEMES_PER_SYLLABLE
+            continue
+        predicted_phonemes = jyutping_to_phonemes(row[query_id])
+        correct_predictions += predicted_phonemes in true_phonemes
+        total_errors += min(
+            sum(a != b for a, b in zip(predicted_phonemes, alternative))
+            for alternative in true_phonemes
+        )
     acc = correct_predictions / total_predictions
-    per = total_errors / total_predictions / PHONEMES_PER_SYLLABLE
+    per = total_errors / (total_predictions * PHONEMES_PER_SYLLABLE)
 
     return acc, per
 
